@@ -721,3 +721,208 @@ Antes de continuar es necesario validar con el director:
 ### Próximo paso
 
 Validar la fuente de red vial y, una vez definida, preparar el Network Dataset o estructura de red necesaria para calcular las métricas de conectividad entre las 1.240 manzanas y los 54 centroides de barrio.
+
+**Actualización de bitácora: corrección de centroides y pruebas piloto de acceso peatonal - 27/11/2026**
+
+# Bitácora metodológica — Revisión territorial y análisis de acceso peatonal
+
+**Periodo:** posterior a la reunión del 6 de noviembre de 2026, con corte al 27 de noviembre de 2026.  
+**Estado:** revisión territorial y pruebas piloto realizadas; análisis general pendiente.
+
+## 1. Objetivo de la etapa
+
+Atender las observaciones del director relacionadas con la ubicación de los centroides barriales respecto a los asentamientos humanos de desarrollo incompleto (AHDI), revisar la correspondencia espacial entre asentamientos, barrios y manzanas, y evaluar la viabilidad de utilizar la red vial HERE de 2016 para estimar el acceso desde las manzanas hasta los centroides barriales mediante Network Analyst de ArcGIS Pro.
+
+## 2. Revisión de la clasificación territorial de los AHDI
+
+Se revisó la clasificación inicial de los 188 AHDI, que comprendía 149 asentamientos urbanos y 39 pertenecientes a corregimientos sin asignación a un barrio urbano. Mediante la intersección con los polígonos oficiales de barrios se calculó el porcentaje de cobertura barrial de cada asentamiento:
+
+`Cobertura barrial (%) = (Área del AHDI cubierta por barrios / Área total del AHDI) × 100`
+
+Se identificaron 11 asentamientos registrados administrativamente en corregimientos y con una cobertura barrial inferior al 5 %. Se revisaron visualmente sus geometrías para comprobar el carácter marginal de las intersecciones. El 5 % se empleó como criterio preliminar de revisión, complementado con la información administrativa y cartográfica, no como regla general de clasificación.
+
+Como resultado, se reclasificaron los 11 casos y se consolidó nuevamente el universo de estudio:
+
+| Clasificación | Inicial | Corregida |
+| --- | ---: | ---: |
+| AHDI urbanos | 149 | 138 |
+| AHDI de corregimientos | 39 | 50 |
+| Total | 188 | 188 |
+
+Se verificó la unicidad del campo `ID_AHDI` mediante un resumen de estadísticas. Se obtuvieron 188 identificadores y no se detectaron duplicados ni identificadores nulos en las verificaciones realizadas.
+
+**Productos:** `AHDI_11_corregimientos_interseccion_marginal`, `AHDI_138_urbanos_corregidos`, `AHDI_50_corregimientos`, `AHDI_188_clasificacion_corregida` y `Verificacion_ID_AHDI_188`.
+
+### 2.1. AHDI urbanos sin intersección directa con barrios
+
+Tres de los 138 AHDI urbanos no presentaron intersección directa con los polígonos barriales. Se conservaron en el conjunto urbano y se estableció una asociación operativa mediante proximidad espacial, considerando también la coherencia administrativa.
+
+| AHDI | Barrio asociado | Código | Distancia mínima entre geometrías (m) |
+| --- | --- | --- | ---: |
+| El 30 (`AHDI_052`) | Brisas de Mayo | 2006 | 4,89 |
+| Jarillón Floralia Río Cali (`AHDI_076`) | Ciudadela Floralia | 0610 | 14,77 |
+| Jarillón Floralia Río Cauca (`AHDI_182`) | Paso del Comercio | 0603 | 1,70 |
+
+En el segundo caso, el barrio más cercano sin restricción administrativa era Brisas de Los Álamos (7,16 m), perteneciente a otra comuna. Se conservó Ciudadela Floralia por corresponder a la comuna 06 del asentamiento. Estas asociaciones no constituyen intersecciones ni modificaciones de los límites administrativos.
+
+**Productos:** `AHDI_3_urbanos_sin_barrio`, `Distancia_3_AHDI_Barrio_Cercano` y `AHDI_3_urbanos_con_barrio_cercano`.
+
+## 3. Revisión de los centroides barriales
+
+A partir de la observación del director, se identificaron visualmente diez casos en los que la representación de los centroides requería revisión. Para determinar si la inconsistencia estaba relacionada con su estimación, se utilizó la herramienta **Feature To Point (Entidad a punto)** sobre los 339 registros de la capa `Barrios`, con dos configuraciones:
+
+- Centroide geométrico: opción `Inside` desactivada.
+- Punto interior: opción `Inside` activada, para garantizar la ubicación dentro del polígono correspondiente.
+
+Se obtuvieron 339 puntos con cada configuración y se compararon con la capa inicial de 54 centroides de Santiago. En Mario Correa Rengifo, los dos puntos generados en ArcGIS presentaron ubicaciones próximas. Al consultar las coordenadas originales de Santiago, se comprobó que su punto también estaba dentro del barrio y cerca de ambos puntos.
+
+La revisión permitió establecer que, en este caso, la inconsistencia no se debía al método de estimación del centroide, sino a que el barrio no estaba incluido en la selección inicial. Por esta razón, se optó por conservar las coordenadas originales de Santiago y corregir la selección de barrios, evitando modificar los puntos asociados a sus simulaciones previas de accesibilidad.
+
+**Productos:** `Centroides_Barrios_Geometrico` y `Centroides_Barrios_Inside`.  
+**Referencia de comparación:** `Centroides_Barrios_AHDI_54_MAGNA`.
+
+## 4. Corrección de la relación espacial AHDI–barrio
+
+Se realizó una intersección espacial (**Intersect**) entre `AHDI_138_urbanos_corregidos` y `Barrios`, permitiendo conservar múltiples relaciones entre un asentamiento y los barrios que intersecta. Se obtuvieron 222 registros de intersección correspondientes a 135 AHDI; los tres restantes corresponden a los casos de proximidad descritos anteriormente.
+
+En la revisión de atributos se distinguieron los campos heredados de la asignación anterior (`id_barrio`, `barrio`) de los campos generados por la intersección (`id_barrio_1`, `barrio_1`), que tenían alias iguales. Se utilizaron estos últimos para calcular `ID_BARRIO_FIN` y `BARRIO_FIN` en la capa de intersecciones.
+
+Mediante **Summary Statistics (Resumen de estadísticas)**, agrupando por los códigos y nombres corregidos, se identificaron 78 barrios con intersección espacial. La comparación con la selección inicial arrojó:
+
+| Resultado | Barrios |
+| --- | ---: |
+| Selección inicial | 54 |
+| Presentes en ambas selecciones | 51 |
+| Nuevos barrios identificados | 27 |
+| Barrios de la selección inicial ausentes en la nueva | 3 |
+| Selección corregida de candidatos | 78 |
+
+Los tres barrios asociados por proximidad ya están contenidos en los 78 registros. La nueva selección conserva incluso intersecciones marginales, por lo que los 78 se consideran destinos candidatos y no necesariamente destinos definitivos.
+
+**Productos:** `AHDI_138_Barrios_Intersecciones` y `Resumen_Barrios_Interseccion_Corregido`.
+
+## 5. Recuperación de los centroides originales de Santiago
+
+Se cruzaron los códigos de los 78 barrios con `SIMULACION_HANSEN_SANTIAGO_GDB` mediante **Join Field (Campo de unión)**. Se recuperaron 468 registros (78 barrios × 6 centros de empleo). Se consolidaron las coordenadas de origen mediante un resumen estadístico por barrio, tomando una latitud y una longitud por grupo de seis simulaciones, bajo el supuesto de que comparten el mismo origen.
+
+Las coordenadas se convirtieron a tipo Double y se generaron los puntos mediante **XY Table To Point**, usando longitud como X, latitud como Y y WGS 1984 (EPSG:4326). Posteriormente se proyectaron a MAGNA Cali Valle del Cauca 2009, utilizando la transformación `MAGNA_To_WGS_1984_1`.
+
+La revisión visual posterior de los diez casos mostró los siguientes resultados:
+
+| Caso de revisión | Resultado observado |
+| --- | --- |
+| Prados del Sur – Mario Correa Rengifo | Se recuperó el punto de Mario Correa Rengifo. |
+| Las Orquídeas | Ausente en la nueva selección; el AHDI relacionado fue reclasificado como corregimiento. |
+| Desepaz Invicali | Ausente en la nueva selección; el AHDI relacionado fue reclasificado como corregimiento. |
+| Planta de Tratamiento | Se recuperó Puerto Mallarino. |
+| Petecuy Tercera Etapa | Se recuperaron Petecuy Primera Etapa y Jorge Eliécer Gaitán. |
+| Urbanización Calimio | Se recuperó Petecuy Segunda Etapa. |
+| Ciudadela Floralia | Se conservaron los puntos de Ciudadela Floralia y Paso del Comercio. |
+| Menga | Se recuperó El Bosque. |
+| Santa Mónica | Ausente en la nueva selección; Bataclán fue reclasificado como corregimiento. |
+| Sector Altos de Santa Isabel | Se conservaron los puntos de Sector Altos de Santa Isabel y Belén. |
+
+**Productos:** `SIMULACION_HANSEN_AHDI_468`, `Centroides_Barrios_AHDI_78_tabla`, `Centroides_Barrios_AHDI_78` y `Centroides_Barrios_AHDI_78_MAGNA`.
+
+## 6. Preparación de los puntos de manzana
+
+A partir de la capa inicial `Puntos_Manzanas_AHDI_1240` se obtuvo un conjunto de 1.189 puntos asociados a los AHDI del conjunto urbano corregido. Se realizó una asignación espacial directa de los puntos a los barrios oficiales, complementando los casos sin intersección con las asociaciones por proximidad previamente establecidas.
+
+Se verificó que no quedaran códigos barriales finales nulos y se obtuvo un resumen preliminar de 44 barrios asociados a los puntos de manzana. La diferencia entre estos 44 barrios y los 78 barrios candidatos responde a que una intersección de polígonos no implica necesariamente la presencia de un punto de manzana en el barrio. La correspondencia de los códigos barriales de los 1.189 puntos con los destinos de Santiago aún debe validarse antes del procesamiento general.
+
+**Productos:** `Puntos_Manzanas_AHDI_1189_urbano`, `Puntos_Manzanas_1189_BarrioOficial` y `Resumen_Barrios_Manzanas_1189`.
+
+## 7. Caracterización de la red vial y configuración del análisis
+
+Se revisó la geodatabase `RoutingColombiaHERE_FGDB_2016_Q4.gdb`, proporcionada por el director. Se comprobó que contiene el Network Dataset `RoutingApplication_2016_Q4_ND` previamente construido, con cobertura nacional, 2.375.146 ejes y 868.394 cruces de red. Su sistema de referencia es WGS 1984 (EPSG:4326).
+
+No se recortó ni reconstruyó la red; se delimitó el análisis mediante los orígenes y destinos de Cali. Se corrigió la organización de las carpetas de la geodatabase para habilitar su uso en Network Analyst, conservando la información original.
+
+Los atributos de costo identificados fueron `Meters`, `Minutes_Car` y `Minutes_Pedestrian`. El evaluador peatonal utiliza la expresión `Meters / 50` en ambos sentidos de los segmentos, equivalente a una velocidad constante de 50 m/min (3 km/h). También se identificó la restricción `Walking`, que prohíbe los segmentos cuyo atributo `RestrictPedestrians` es igual a `Y`.
+
+Dado que la red no dispone de modos de viaje preconfigurados, se definió un modo personalizado en las capas de análisis:
+
+| Parámetro | Configuración piloto |
+| --- | --- |
+| Modo | `Peatonal_AHDI` |
+| Tipo | A pie |
+| Impedancia y costo de tiempo | `Minutes_Pedestrian` |
+| Costo acumulado de distancia | `Meters` |
+| Restricción activa | `Walking` |
+| Demás restricciones | Desactivadas |
+| Jerarquía vial | Desactivada |
+| Cambios de sentido | Todo |
+| Tolerancia de búsqueda | 100 m |
+| Fuente de localización | `Streets` — Shape |
+| Ajustar a la red / reubicación automática | Desactivados |
+
+La tolerancia de 100 m se adoptó como criterio preliminar para la localización de los puntos, no como umbral definitivo de acceso peatonal.
+
+## 8. Pruebas piloto del análisis de acceso
+
+Se seleccionó Alto Nápoles (código 1898) como caso piloto, utilizando los puntos de `Puntos_Manzanas_1189_BarrioOficial` y el centroide original de Santiago en `Centroides_Barrios_AHDI_78_MAGNA`.
+
+### 8.1. Prueba 1A: recorrido peatonal mediante Ruta (1 origen – 1 destino)
+
+Se cargaron una manzana como primera parada y el centroide barrial como segunda parada, utilizando **Add Locations (Agregar ubicaciones)**. Ambos puntos presentaron estado `Aceptar` y se localizaron a 21,613148 m y 7,133166 m de la red, respectivamente.
+
+Se resolvió la ruta con geometría de salida a lo largo de la red y se obtuvo un recorrido visualmente coherente con los segmentos viales del sector.
+
+| Indicador | Resultado |
+| --- | ---: |
+| Paradas | 2 |
+| Recorridos | 1 |
+| `Total_Meters` (m) | 312,285653 |
+| `Total_Minutes_Pedestrian` (min) | 6,245713 |
+
+**Producto:** `Ruta_Piloto_Alto_Napoles` (subcapas `Paradas` y `Rutas`).
+
+### 8.2. Prueba 1B: matriz de coste origen-destino (1 origen – 1 destino)
+
+Se repitió el análisis mediante **OD Cost Matrix**, conservando los mismos puntos, ubicaciones sobre la red, impedancia, restricciones y tolerancia de búsqueda. No se estableció valor límite ni número máximo de destinos y se acumuló el atributo `Meters`.
+
+| Indicador | Ruta | Matriz OD |
+| --- | ---: | ---: |
+| Distancia sobre la red (m) | 312,285653 | 312,285653 |
+| Tiempo peatonal (min) | 6,245713 | 6,245713 |
+
+Los resultados coincidieron con la precisión mostrada en ArcGIS. La matriz OD representa la relación entre los puntos mediante líneas rectas, pero los costos se calculan sobre la red. Por ello, la distancia del recorrido debe obtenerse de `Total_Meters`, no de `Shape_Length`.
+
+**Producto:** primera ejecución de `Matriz de coste OD`. La evidencia de esta ejecución se conserva en las capturas de pantalla, dado que la capa fue reutilizada en la siguiente prueba.
+
+### 8.3. Prueba 2: matriz OD con múltiples orígenes (28 manzanas – 1 destino)
+
+Se amplió el análisis a las 28 manzanas asociadas a Alto Nápoles, manteniendo el mismo centroide barrial como destino y la configuración peatonal anterior. Se utilizó `COD_DANE` para identificar las manzanas en el campo `Name` de los orígenes.
+
+Las 28 manzanas se localizaron correctamente sobre la red, con distancias de localización entre 4,97 y 32,52 m. Al resolver la matriz se obtuvieron los 28 registros esperados, es decir, todas las manzanas evaluadas presentaron conexión con el destino.
+
+| Indicador | Resultado |
+| --- | ---: |
+| Orígenes | 28 |
+| Destinos | 1 |
+| Relaciones OD obtenidas | 28 |
+| Proporción de conexiones exitosas | 100 % |
+| Distancia mínima sobre la red (m) | 76,40 |
+| Distancia máxima sobre la red (m) | 1.282,95 |
+| Tiempo mínimo estimado (min) | 1,53 |
+| Tiempo máximo estimado (min) | 25,66 |
+
+Se observaron diferencias en el acceso local al centroide barrial entre las manzanas de Alto Nápoles. Estos resultados son preliminares y no representan todavía las condiciones de acceso de todos los AHDI urbanos.
+
+**Producto:** `Matriz de coste OD` (segunda ejecución; nombre propuesto para conservarla: `Matriz_OD_Piloto_Alto_Napoles`), con las subcapas `Orígenes`, `Destinos` y `Líneas`.
+
+## 9. Estado actual, limitaciones y actividades pendientes
+
+Las pruebas piloto permitieron comprobar la viabilidad operativa del análisis peatonal con la red de 2016 para los puntos evaluados y la consistencia entre los costos de Ruta y OD. No se ha ejecutado aún la matriz general.
+
+Las principales limitaciones son la antigüedad de la red vial, la posible ausencia de vías o conexiones peatonales dentro de algunos AHDI, la velocidad constante de caminata y la ausencia de ajustes explícitos por pendiente o calidad de infraestructura peatonal. Las distancias entre los puntos originales y su localización en la red no se incluyen automáticamente en los costos de recorrido. Asimismo, el tiempo peatonal se deriva directamente de la distancia, por lo que ambas variables no constituyen medidas independientes bajo esta configuración.
+
+**Siguiente etapa:**
+
+1. Verificar la correspondencia entre los códigos barriales de las 1.189 manzanas y los 78 centroides candidatos, incluyendo los casos de proximidad y posibles códigos heredados.
+2. Definir, junto con el director, el tratamiento de las intersecciones marginales y el alcance de los 50 AHDI de corregimientos. Confirmar también la pertinencia de la tolerancia de 100 m y el supuesto de velocidad peatonal.
+3. Ejecutar la matriz OD general, conservando para cada manzana la relación con su centroide barrial correspondiente y no necesariamente con el más cercano. Identificar ubicaciones no localizadas y destinos no alcanzables.
+4. Evaluar las áreas de servicio bajo umbrales de tiempo previamente definidos y la cobertura de la red en las zonas de estudio.
+5. Integrar los resultados de acceso local con la información de accesibilidad hacia los centros de empleo calculada por Santiago, para su posterior análisis exploratorio espacial.
+
+La correspondencia definitiva manzana–barrio–centroide constituye el principal aspecto pendiente antes de escalar el análisis. Se conservarán las capas de respaldo y la evidencia cartográfica de las pruebas realizadas para garantizar la trazabilidad de las decisiones metodológicas.

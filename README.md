@@ -926,3 +926,214 @@ Las principales limitaciones son la antigüedad de la red vial, la posible ausen
 5. Integrar los resultados de acceso local con la información de accesibilidad hacia los centros de empleo calculada por Santiago, para su posterior análisis exploratorio espacial.
 
 La correspondencia definitiva manzana–barrio–centroide constituye el principal aspecto pendiente antes de escalar el análisis. Se conservarán las capas de respaldo y la evidencia cartográfica de las pruebas realizadas para garantizar la trazabilidad de las decisiones metodológicas.
+
+# Construcción y validación de la matriz OD general – Accesibilidad peatonal de los AHDI
+
+**Fecha:** 03 de diciembre de 2026  
+**Software:** ArcGIS Pro  
+**Etapa:** Construcción de matriz origen-destino (OD) y validación de resultados.
+
+## 1. Objetivo
+
+Construir una matriz de coste origen-destino (OD) que permita calcular las distancias y los tiempos de desplazamiento peatonal entre las 1.189 manzanas representadas mediante centroides y los 78 centroides de barrio definidos como destinos.
+
+El propósito es obtener las relaciones de accesibilidad de cada manzana hacia los diferentes destinos, utilizando la red de transporte y el modo de viaje peatonal configurado para el proyecto.
+
+## 2. Preparación de los datos de entrada
+
+Se identificaron y verificaron las capas necesarias para construir la matriz:
+
+**Orígenes:**
+- Capa: `Puntos_Manzanas_1189_BarrioOficial`.
+- Cantidad: 1.189 puntos.
+- Representan los centroides de las manzanas seleccionadas para el análisis.
+
+**Destinos:**
+- Capa: `Centroides_Barrios_AHDI_78_MAGNA`.
+- Cantidad: 78 puntos.
+- Representan los centroides de los barrios definidos como destinos.
+
+**Dataset de red:**
+- `RoutingApplication_2016_Q4_ND`.
+
+Se verificó la disponibilidad de los puntos y su correspondencia con la red de transporte.
+
+## 3. Configuración del modo de viaje
+
+Se utilizó el modo de viaje personalizado `Peatonal_AHDI`, configurado sobre el dataset de red.
+
+Los principales parámetros establecidos fueron:
+
+- Tipo de desplazamiento: caminata.
+- Impedancia: `Minutes_Pedestrian`.
+- Coste de distancia: `Meters`.
+- Atributos acumulados: `Meters` y `Minutes_Pedestrian`.
+- Geometría de salida: líneas rectas.
+
+La configuración permitió calcular tanto la distancia recorrida sobre la red como el tiempo estimado de desplazamiento peatonal.
+
+**Nota:** La geometría de salida se configuró como líneas rectas para representar las relaciones entre los puntos. Estas líneas no corresponden al trazado real de las calles; los costes de distancia y tiempo sí se calculan sobre la red.
+
+## 4. Incorporación y validación de ubicaciones
+
+Se incorporaron las ubicaciones a las subcapas de orígenes y destinos de la matriz OD.
+
+Durante esta etapa se verificó el campo `Status`, obteniendo el estado `Aceptado` para todas las ubicaciones.
+
+Resultados:
+
+| Elemento | Registros |
+|---|---:|
+| Orígenes aceptados | 1.189 |
+| Destinos aceptados | 78 |
+
+También se revisó el campo `DistanceToNetworkInMeters`, que permite identificar la distancia entre las ubicaciones originales y su correspondiente ubicación ajustada a la red.
+
+Las distancias máximas de ajuste obtenidas fueron:
+
+- Orígenes: 123,29 m.
+- Destinos: 175,34 m.
+
+Se comprobó que todas las ubicaciones fueron aceptadas por la red y que las distancias de ajuste se encontraban dentro de la tolerancia de búsqueda establecida.
+
+## 5. Construcción y resolución de la matriz OD
+
+Se creó la capa de análisis de matriz de coste OD denominada:
+
+`Matriz_OD_General_AHDI_1189_78`
+
+Posteriormente, se incorporaron los 1.189 orígenes y los 78 destinos y se ejecutó el proceso de resolución.
+
+El resultado fue de **92.742 relaciones origen-destino**, correspondientes a todas las combinaciones posibles entre los puntos de entrada.
+
+El número esperado de relaciones se calculó mediante:
+
+\[
+1.189 \times 78 = 92.742
+\]
+
+### 5.1. Revisión de los resultados
+
+Se revisó la subcapa `Líneas`, verificando los campos:
+
+- `OriginID`
+- `DestinationID`
+- `DestinationRank`
+- `Total_Meters`
+- `Total_Minutes_Pedestrian`
+
+Se comprobó que los campos de distancia y tiempo peatonal presentaran valores para los registros generados, sin valores nulos.
+
+El campo `Total_Minutes_Car` permaneció nulo, dado que no corresponde al modo de desplazamiento utilizado en esta matriz.
+
+### 5.2. Revisión de valores extremos
+
+Se identificaron y revisaron espacialmente los registros con las distancias mínima y máxima.
+
+**Distancia mínima:**
+
+- Origen: 314.
+- Destino: 28.
+- `Total_Meters`: 0,327756 m.
+- `Total_Minutes_Pedestrian`: 0,006555 min.
+- Distancia de ajuste del origen: 19,09 m.
+- Distancia de ajuste del destino: 17,78 m.
+
+**Distancia máxima:**
+
+- Origen: 1188.
+- Destino: 77.
+- `Total_Meters`: 19.187,782275 m.
+- `Total_Minutes_Pedestrian`: 383,755645 min.
+- Distancia de ajuste del origen: 15,60 m.
+- Distancia de ajuste del destino: 66,37 m.
+
+Se verificó la correspondencia espacial de ambos pares y se comprobó que los valores de tiempo y distancia mantienen una relación coherente con el evaluador peatonal configurado.
+
+La relación observada corresponde a una velocidad de cálculo de 50 m/min, equivalente a 3 km/h. Este parámetro queda pendiente de confirmación metodológica con el director de tesis.
+
+## 6. Validación de integridad de la matriz OD
+
+Con el propósito de verificar que todas las relaciones origen-destino estuvieran completas y que no existieran combinaciones duplicadas, se realizaron dos procedimientos adicionales mediante herramientas de geoprocesamiento.
+
+### 6.1. Identificación de pares origen-destino únicos
+
+Se ejecutó la herramienta **Frecuencia (Frequency)** sobre la subcapa `Líneas`, utilizando los campos:
+
+- `OriginID`
+- `DestinationID`
+
+Se generó la tabla:
+
+`Frecuencia_Pares_OD`
+
+Resultados:
+
+- Registros generados: 92.742.
+- Campo `FREQUENCY`: valor 1 en todos los registros.
+- Selección mediante la expresión `FREQUENCY <> 1`: 0 registros seleccionados.
+
+Este resultado permitió comprobar que no existen pares origen-destino duplicados.
+
+### 6.2. Verificación de destinos asociados por origen
+
+Posteriormente, se ejecutó la herramienta **Estadísticas de resumen (Summary Statistics)** sobre `Frecuencia_Pares_OD`.
+
+Parámetros utilizados:
+
+- Campo de caso: `OriginID`.
+- Campo de estadísticas: `DestinationID`.
+- Estadística: `COUNT`.
+
+Se generó la tabla:
+
+`Conteo_Destinos_por_Origen`
+
+Resultados:
+
+- Registros generados: 1.189.
+- Cada origen presentó 78 destinos asociados.
+- Campo `COUNT_DestinationID`: 78 para todos los registros.
+- Selección mediante la expresión `COUNT_DestinationID <> 78`: 0 registros seleccionados.
+
+Con esta comprobación se confirmó que todos los orígenes tienen asociadas las 78 alternativas de destino.
+
+### 6.3. Resultado de la validación
+
+| Indicador | Resultado |
+|---|---:|
+| Orígenes | 1.189 |
+| Destinos | 78 |
+| Relaciones origen-destino | 92.742 |
+| Pares duplicados | 0 |
+| Orígenes con cantidad diferente de 78 destinos | 0 |
+| Destinos asociados por origen | 78 |
+
+Se verificó la correspondencia matemática:
+
+\[
+1.189 \times 78 = 92.742
+\]
+
+Por lo tanto, la matriz presenta integridad combinatoria: todos los orígenes tienen asociadas las 78 alternativas de destino y no se identificaron pares duplicados.
+
+## 7. Productos generados
+
+Como resultado del procedimiento se obtuvieron:
+
+1. `Matriz_OD_General_AHDI_1189_78`: capa de análisis de matriz OD, con sus subcapas de orígenes, destinos y líneas.
+2. `Frecuencia_Pares_OD`: tabla de verificación de unicidad de las relaciones origen-destino.
+3. `Conteo_Destinos_por_Origen`: tabla de verificación de la cantidad de destinos asociados a cada origen.
+
+## 8. Estado actual y actividades pendientes
+
+La construcción y validación de la matriz OD general se encuentra completada desde el punto de vista de la generación de relaciones y su integridad combinatoria.
+
+Quedan pendientes de revisión y aprobación con el director de tesis los siguientes aspectos:
+
+1. Confirmar la velocidad de desplazamiento peatonal utilizada en el evaluador de tiempo, considerando el intervalo metodológico de 3–4 km/h y las condiciones topográficas del área de estudio.
+2. Validar la pertinencia de los resultados extremos de distancia y tiempo.
+3. Confirmar que los 78 centroides de barrio constituyen el conjunto definitivo de destinos.
+4. Definir el procedimiento posterior para utilizar las distancias y los tiempos obtenidos en el análisis de accesibilidad.
+
+**Estado:** Matriz OD general construida, resuelta y validada en cuanto a integridad de las relaciones origen-destino. Pendiente de revisión metodológica con el director de tesis para continuar con las siguientes etapas del análisis.
